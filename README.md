@@ -112,3 +112,13 @@ steps:
   - run: 'echo Created issue number ${{ steps.create-issue.outputs.number }}'
   - run: 'echo Created ${{ steps.create-issue.outputs.url }}'
 ```
+
+### Security considerations
+
+Issue templates are rendered with [Nunjucks](https://mozilla.github.io/nunjucks/) with autoescaping disabled, and they have access to **every environment variable** of the step through `env`, including `GITHUB_TOKEN` and any secret you pass to the step or the job. Anyone who can edit the template can write `{{ env.GITHUB_TOKEN }}` (or loop over `env`) and the value will be published in the issue, which may be public.
+
+To stay safe:
+
+* Only run this action with templates you trust. Do not use it in workflows that check out untrusted code, such as a `pull_request_target` or `workflow_run` workflow that checks out a pull request's head, since the pull request author could then control the template.
+* Never build the `filename` input from untrusted data (for example a pull request title or branch name). The path must stay inside the workspace, otherwise the action fails.
+* Only pass the environment variables the template actually needs, and avoid setting secrets at the job or workflow level when a step-level `env` is enough.

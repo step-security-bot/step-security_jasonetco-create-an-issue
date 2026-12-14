@@ -335,4 +335,13 @@ describe("create-an-issue", () => {
     expect((tools.log.error as any).mock.calls).toMatchSnapshot();
     expect(tools.exit.failure).toHaveBeenCalled();
   });
+
+  it("fails when the filename is outside the workspace", async () => {
+    process.env.INPUT_FILENAME = "../../../etc/passwd";
+    await createAnIssue(tools);
+    expect(tools.exit.failure).toHaveBeenCalledWith(
+      expect.stringContaining("must be inside the workspace")
+    );
+    expect(tools.log.success).not.toHaveBeenCalled();
+  });
 });

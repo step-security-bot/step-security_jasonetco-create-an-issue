@@ -1,4 +1,6 @@
 import * as core from "@actions/core";
+import fs from "fs";
+import path from "path";
 import { Toolkit } from "actions-toolkit";
 import fm from "front-matter";
 import nunjucks from "nunjucks";
@@ -31,9 +33,32 @@ function logError(
   return tools.exit.failure();
 }
 
+function isInside(root: string, target: string) {
+  const relative = path.relative(root, target);
+  return (
+    relative === "" ||
+    (!relative.startsWith("..") && !path.isAbsolute(relative))
+  );
+}
+
+// Make sure the template path (including symlink targets) stays in the workspace
+function isInsideWorkspace(workspace: string, template: string) {
+  const root = path.resolve(workspace);
+  const resolved = path.resolve(root, template);
+  if (!isInside(root, resolved)) return false;
+  if (!fs.existsSync(resolved)) return true;
+  return isInside(fs.realpathSync(root), fs.realpathSync(resolved));
+}
+
 export async function createAnIssue(tools: Toolkit) {
   const template = tools.inputs.filename || ".github/ISSUE_TEMPLATE.md";
   const assignees = tools.inputs.assignees;
+
+  if (!isInsideWorkspace(tools.workspace, template)) {
+    return tools.exit.failure(
+      `Invalid filename ${template}, it must be inside the workspace`
+    );
+  }
 
   let updateExisting: Boolean | null = null;
   if (tools.inputs.update_existing) {

@@ -46239,6 +46239,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.createAnIssue = void 0;
 const core = __importStar(__nccwpck_require__(2186));
+const fs_1 = __importDefault(__nccwpck_require__(7147));
+const path_1 = __importDefault(__nccwpck_require__(1017));
 const front_matter_1 = __importDefault(__nccwpck_require__(7646));
 const nunjucks_1 = __importDefault(__nccwpck_require__(7006));
 // @ts-expect-error
@@ -46257,10 +46259,28 @@ function logError(tools, template, action, err) {
     core.setFailed(errorMessage + "\n\n" + err.message);
     return tools.exit.failure();
 }
+function isInside(root, target) {
+    const relative = path_1.default.relative(root, target);
+    return (relative === "" ||
+        (!relative.startsWith("..") && !path_1.default.isAbsolute(relative)));
+}
+// Make sure the template path (including symlink targets) stays in the workspace
+function isInsideWorkspace(workspace, template) {
+    const root = path_1.default.resolve(workspace);
+    const resolved = path_1.default.resolve(root, template);
+    if (!isInside(root, resolved))
+        return false;
+    if (!fs_1.default.existsSync(resolved))
+        return true;
+    return isInside(fs_1.default.realpathSync(root), fs_1.default.realpathSync(resolved));
+}
 function createAnIssue(tools) {
     return __awaiter(this, void 0, void 0, function* () {
         const template = tools.inputs.filename || ".github/ISSUE_TEMPLATE.md";
         const assignees = tools.inputs.assignees;
+        if (!isInsideWorkspace(tools.workspace, template)) {
+            return tools.exit.failure(`Invalid filename ${template}, it must be inside the workspace`);
+        }
         let updateExisting = null;
         if (tools.inputs.update_existing) {
             if (tools.inputs.update_existing === "true") {
